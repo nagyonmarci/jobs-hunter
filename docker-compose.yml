@@ -47,5 +47,4 @@ services:
 volumes:
   postgres_data:
     name: seg-ts-a-linkedin-com-on_postgres_data
-    external: true
   cv_data:

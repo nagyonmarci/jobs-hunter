@@ -41,6 +41,9 @@ Services:
 - Admin UI + job importer API, behind Basic Auth: `http://localhost:4180`
 - Postgres: internal Docker network only
 
+Compose creates the PostgreSQL volume automatically on first boot. Existing installations reuse
+the volume named `seg-ts-a-linkedin-com-on_postgres_data`.
+
 Required tables (`job_leads`, `job_search_runs`, `base_cv`, `app_settings`) are created automatically on first boot.
 
 ## Admin UI
