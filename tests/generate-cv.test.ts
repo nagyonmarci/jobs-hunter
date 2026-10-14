@@ -6,10 +6,8 @@ vi.mock("../scripts/db.js", () => ({
   getAppSettings: vi.fn(),
   getBaseCv: vi.fn()
 }));
-const pdfMock = vi.hoisted(() =>
-  vi.fn<() => Promise<{ filename: string; content: Buffer } | undefined>>()
-);
-vi.mock("md-to-pdf", () => ({ mdToPdf: pdfMock }));
+const pdfMock = vi.hoisted(() => vi.fn<() => Promise<Uint8Array | undefined>>());
+vi.mock("../scripts/render-cv-pdf.js", () => ({ renderCvPdf: pdfMock }));
 vi.mock("puppeteer", () => ({ default: { launch: vi.fn() } }));
 vi.mock("node:fs/promises", () => ({
   default: { mkdir: vi.fn(), writeFile: vi.fn() }
@@ -65,7 +63,7 @@ describe("CV PDF generation", () => {
 
   it("saves a successful PDF before updating the lead", async () => {
     const content = Buffer.from("test-pdf");
-    pdfMock.mockResolvedValue({ filename: "", content });
+    pdfMock.mockResolvedValue(content);
     await expect(processCvGeneration("7")).resolves.toEqual({
       success: true,
       markdown: "# Tailored CV",
@@ -82,7 +80,7 @@ describe("CV PDF generation", () => {
   });
 
   it("propagates disk errors without replacing the previous CV record", async () => {
-    pdfMock.mockResolvedValue({ filename: "", content: Buffer.from("test-pdf") });
+    pdfMock.mockResolvedValue(Buffer.from("test-pdf"));
     vi.mocked(fs.writeFile).mockRejectedValue(new Error("Disk full"));
     await expect(processCvGeneration("7")).rejects.toThrow("Disk full");
     expect(updateJobLead).not.toHaveBeenCalled();

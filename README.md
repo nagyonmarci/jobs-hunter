@@ -97,7 +97,7 @@ The admin UI includes a **Generate CV** button on each job lead. It:
 2. extracts visible text via OpenAI Vision (GPT-4o),
 3. reads your master CV from the `base_cv` table,
 4. calls the configured LLM to produce an ATS-optimised, role-tailored CV in Markdown,
-5. converts it to PDF and saves it to local disk.
+5. renders the Markdown to PDF with Puppeteer and saves it to local disk.
 
 **Requirements:**
 

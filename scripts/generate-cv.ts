@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import puppeteer from "puppeteer";
-import { mdToPdf } from "md-to-pdf";
+import { renderCvPdf } from "./render-cv-pdf.js";
 import { getJobLead, updateJobLead, getAppSettings, getBaseCv } from "./db.js";
 import type { AppSettingsRow } from "./db.js";
 
@@ -132,16 +132,13 @@ ${description}
 
   const generatedMarkdown = await callLLM(prompt, settings);
 
-  const pdfResult = await mdToPdf(
-    { content: generatedMarkdown },
-    { launch_options: { args: ["--no-sandbox", "--disable-setuid-sandbox"] } }
-  );
-  if (!pdfResult) throw new Error("PDF generation did not produce a document");
+  const pdfContent = await renderCvPdf(generatedMarkdown);
+  if (!pdfContent?.byteLength) throw new Error("PDF generation did not produce a document");
 
   const filename = `cv-${id}.pdf`;
   const cvDir = path.resolve("data/cvs");
   await fs.mkdir(cvDir, { recursive: true });
-  await fs.writeFile(path.join(cvDir, filename), pdfResult.content);
+  await fs.writeFile(path.join(cvDir, filename), pdfContent);
 
   await updateJobLead(id, { generated_cv: generatedMarkdown, generated_cv_pdf: filename });
 
