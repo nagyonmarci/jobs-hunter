@@ -938,7 +938,7 @@ export function detectLanguage(value: string): JobLanguage {
   ]);
 
   if (/\b(pessoa|engenheir[ao]|profissional|pleno|remoto)\b/i.test(value)) return "other";
-  if (/[æøåąćęłńóśźżăâîșțáéíóúüñçôûãõ]/i.test(value) || otherHits >= 2) return "other";
+  if (/[æøåąćęłńśźżăâîșțñçôûãõ]/i.test(value) || otherHits >= 2) return "other";
   if (hungarianHits >= 2 && englishHits >= 2) return "mixed";
   if (hungarianHits >= 2 || /[őű]/i.test(value)) return "hungarian";
   if (englishHits >= 2) return "english";
@@ -948,7 +948,9 @@ export function detectLanguage(value: string): JobLanguage {
 function countMatches(text: string, words: string[]): number {
   return words.reduce(
     // word is escaped via escapeRegExp, safe from ReDoS
-    (count, word) => count + (new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").test(text) ? 1 : 0),
+    (count, word) =>
+      count +
+      (new RegExp(`(?<![\\p{L}])${escapeRegExp(word)}(?![\\p{L}])`, "iu").test(text) ? 1 : 0),
     0
   );
 }
