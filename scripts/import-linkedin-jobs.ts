@@ -1,6 +1,12 @@
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { createJobLead, findJobLeadByUrl, listJobSearchRuns, updateJobLead } from "./db.js";
+import {
+  createJobLead,
+  findJobLeadByUrl,
+  listJobSearchRuns,
+  updateJobLead,
+  getAppSettings
+} from "./db.js";
 import type {
   Config,
   ImportOptions,
@@ -69,8 +75,10 @@ export async function importLinkedInJobs({
   logger = () => {}
 }: ImportOptions = {}): Promise<ImportSummary> {
   const config = JSON.parse(await fs.readFile(configPath, "utf8")) as Config;
+  const settings = await getAppSettings();
   config.filters = {
     ...config.filters,
+    ...settings?.import_filters,
     ...filters
   };
   const runs = await loadSourceRuns(config, sources, runLimit, runOffset);

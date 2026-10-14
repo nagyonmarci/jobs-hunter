@@ -1,4 +1,5 @@
 import pg from "pg";
+import type { Config } from "./types.js";
 
 const { Pool } = pg;
 
@@ -42,6 +43,7 @@ function migrate(): Promise<void> {
         id SERIAL PRIMARY KEY, preferred_llm VARCHAR(50),
         openai_api_key VARCHAR(255), anthropic_api_key VARCHAR(255), gemini_api_key VARCHAR(255)
       );
+      ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS import_filters JSONB;
       CREATE TABLE IF NOT EXISTS import_logs (
         id SERIAL PRIMARY KEY,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -382,6 +384,7 @@ export async function createJobSearchRun(run: NewJobSearchRun): Promise<JobSearc
 
 export interface AppSettingsRow {
   id: number;
+  import_filters: Partial<Config["filters"]> | null;
   preferred_llm: string | null;
   openai_api_key: string | null;
   anthropic_api_key: string | null;
@@ -389,6 +392,7 @@ export interface AppSettingsRow {
 }
 
 const APP_SETTINGS_COLUMNS = new Set([
+  "import_filters",
   "preferred_llm",
   "openai_api_key",
   "anthropic_api_key",

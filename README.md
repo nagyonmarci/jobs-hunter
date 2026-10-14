@@ -166,6 +166,12 @@ The importer:
 
 Supported source adapters:
 
+The Setup **Save settings** button persists import filters in PostgreSQL. Scheduled
+imports use these filters; explicit filters on manual imports override them. Without
+saved filters, imports use `config/searches.json`. Opening Setup loads the saved
+server settings, including on another browser. After changing search keywords or
+locations, generate and save search runs to update the LinkedIn search URLs.
+
 Automatic imports run one minute after server startup, then hourly, using all five
 sources below. Set `IMPORT_INTERVAL_HOURS` to change the interval; expiry checks
 remain daily (`EXPIRE_CHECK_INTERVAL_HOURS`). Scheduled runs do not overlap.

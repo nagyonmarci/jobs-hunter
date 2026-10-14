@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../scripts/db.js", () => ({
+  getAppSettings: vi.fn(async () => null),
   createJobLead: vi.fn(),
   findJobLeadByUrl: vi.fn(),
   updateJobLead: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock("../scripts/db.js", () => ({
   )
 }));
 
+import { getAppSettings } from "../scripts/db.js";
 import { importLinkedInJobs } from "../scripts/import-linkedin-jobs.js";
 
 const cards = [1111111111, 2222222222]
@@ -67,5 +69,37 @@ describe("import enrichment rate limits", () => {
     expect(times).toHaveLength(3);
     expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(2500);
     expect(times[2]! - times[1]!).toBeGreaterThanOrEqual(2500);
+  });
+});
+
+describe("saved import filters", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(getAppSettings).mockReset();
+  });
+
+  it("uses saved filters for unattended imports and lets explicit filters override them", async () => {
+    vi.mocked(getAppSettings).mockResolvedValue({
+      id: 1,
+      preferred_llm: null,
+      openai_api_key: null,
+      anthropic_api_key: null,
+      gemini_api_key: null,
+      import_filters: { minimumScore: 100 }
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => new Response(url.includes("/search?") ? cards : ""))
+    );
+    const unattended = await importLinkedInJobs({ dryRun: true, runLimit: 1 });
+    expect(unattended.created).toBe(0);
+    expect(unattended.filterReasons).toEqual({ score_below_minimum: 2 });
+
+    const manual = await importLinkedInJobs({
+      dryRun: true,
+      runLimit: 1,
+      filters: { minimumScore: 0 }
+    });
+    expect(manual.created).toBe(2);
   });
 });
