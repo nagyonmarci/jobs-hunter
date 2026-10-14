@@ -82,7 +82,7 @@ async function callLLM(prompt: string, settings: AppSettingsRow): Promise<string
 export async function processCvGeneration(jobId: string): Promise<{
   success: boolean;
   markdown: string;
-  filename: string | null;
+  filename: string;
 }> {
   const id = Number(jobId);
   const job = await getJobLead(id);
@@ -132,15 +132,16 @@ ${description}
 
   const generatedMarkdown = await callLLM(prompt, settings);
 
-  const pdfResult = await mdToPdf({ content: generatedMarkdown }).catch(console.error);
+  const pdfResult = await mdToPdf(
+    { content: generatedMarkdown },
+    { launch_options: { args: ["--no-sandbox", "--disable-setuid-sandbox"] } }
+  );
+  if (!pdfResult) throw new Error("PDF generation did not produce a document");
 
-  let filename: string | null = null;
-  if (pdfResult) {
-    filename = `cv-${id}.pdf`;
-    const cvDir = path.resolve("data/cvs");
-    await fs.mkdir(cvDir, { recursive: true });
-    await fs.writeFile(path.join(cvDir, filename), pdfResult.content);
-  }
+  const filename = `cv-${id}.pdf`;
+  const cvDir = path.resolve("data/cvs");
+  await fs.mkdir(cvDir, { recursive: true });
+  await fs.writeFile(path.join(cvDir, filename), pdfResult.content);
 
   await updateJobLead(id, { generated_cv: generatedMarkdown, generated_cv_pdf: filename });
 
