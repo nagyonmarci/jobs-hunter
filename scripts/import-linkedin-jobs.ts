@@ -118,10 +118,16 @@ export async function importLinkedInJobs({
           continue;
         }
 
-        const enrichedJob = await enrichJob(job).catch(() => ({
-          ...job,
-          language: detectLanguage(`${job.title} ${job.notes || ""}`)
-        }));
+        if (job.source === "linkedin" && requestDelayMs > 0) {
+          await sleep(requestDelayMs + Math.floor(Math.random() * Math.max(1, requestDelayMs / 2)));
+        }
+        const enrichedJob = await enrichJob(job).catch((error: unknown) => {
+          if (error instanceof SourceFetchError && error.status === 429) throw error;
+          return {
+            ...job,
+            language: detectLanguage(`${job.title} ${job.notes || ""}`)
+          };
+        });
         enrichedJob.score = scoreJob({
           title: enrichedJob.title,
           location: enrichedJob.location,
