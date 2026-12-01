@@ -41,6 +41,9 @@ Services:
 - Admin UI + job importer API, behind Basic Auth: `http://localhost:4180`
 - Postgres: internal Docker network only
 
+Compose creates the PostgreSQL volume automatically on first boot. Existing installations reuse
+the volume named `seg-ts-a-linkedin-com-on_postgres_data`.
+
 Required tables (`job_leads`, `job_search_runs`, `base_cv`, `app_settings`) are created automatically on first boot.
 
 ## Admin UI
@@ -94,7 +97,7 @@ The admin UI includes a **Generate CV** button on each job lead. It:
 2. extracts visible text via OpenAI Vision (GPT-4o),
 3. reads your master CV from the `base_cv` table,
 4. calls the configured LLM to produce an ATS-optimised, role-tailored CV in Markdown,
-5. converts it to PDF and saves it to local disk.
+5. renders the Markdown to PDF with Puppeteer and saves it to local disk.
 
 **Requirements:**
 
@@ -162,6 +165,12 @@ The importer:
 - scores jobs by seniority, location/workplace, positive tech matches, and negative signals.
 
 Supported source adapters:
+
+The Setup **Save settings** button persists import filters in PostgreSQL. Scheduled
+imports use these filters; explicit filters on manual imports override them. Without
+saved filters, imports use `config/searches.json`. Opening Setup loads the saved
+server settings, including on another browser. After changing search keywords or
+locations, generate and save search runs to update the LinkedIn search URLs.
 
 Automatic imports run one minute after server startup, then hourly, using all five
 sources below. Set `IMPORT_INTERVAL_HOURS` to change the interval; expiry checks

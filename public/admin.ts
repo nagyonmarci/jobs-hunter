@@ -169,20 +169,20 @@ function loadSettings(): Settings {
   return { ...defaults, ...saved };
 }
 
-function saveSettingsToStorage(): void {
+async function saveSettingsToStorage(): Promise<void> {
   const settings = readSettingsFromForm();
-  localStorage.setItem(storageKey, JSON.stringify(settings)); // codeql[js/clear-text-storage-of-sensitive-data] -- intentional: self-hosted tool, user-owned keys
-
-  apiFetch("/api/app-settings", {
+  const { preferredLlm, openaiApiKey, anthropicApiKey, geminiApiKey, ...filters } = settings;
+  await apiFetch("/api/app-settings", {
     method: "PATCH",
     body: JSON.stringify({
-      preferred_llm: settings.preferredLlm,
-      openai_api_key: settings.openaiApiKey,
-      anthropic_api_key: settings.anthropicApiKey,
-      gemini_api_key: settings.geminiApiKey
+      preferred_llm: preferredLlm,
+      openai_api_key: openaiApiKey,
+      anthropic_api_key: anthropicApiKey,
+      gemini_api_key: geminiApiKey,
+      import_filters: filters
     })
-  }).catch(console.error);
-
+  });
+  localStorage.setItem(storageKey, JSON.stringify(filters));
   showToast("Settings saved.");
 }
 
@@ -233,7 +233,7 @@ function readSettingsFromForm(): Settings {
     excludeKeywords: readLines("excludeKeywords"),
     positiveTech: readLines("positiveTech"),
     negativeSignals: readLines("negativeSignals"),
-    minimumScore: Number($input("minimumScore").value) || defaults.minimumScore,
+    minimumScore: Number($input("minimumScore").value),
     allowedLanguages: [...document.querySelectorAll<HTMLInputElement>("input[name='allowedLanguage']:checked")].map((input) => input.value),
     blockedLanguages: [...document.querySelectorAll<HTMLInputElement>("input[name='blockedLanguage']:checked")].map((input) => input.value),
     hybridLocations: readLines("hybridLocations"),
@@ -878,7 +878,7 @@ async function importLinkedinJobs(): Promise<void> {
         filters: {
           positiveTech: readLines("positiveTech"),
           negativeSignals: readLines("negativeSignals"),
-          minimumScore: Number($input("minimumScore").value) || defaults.minimumScore,
+          minimumScore: Number($input("minimumScore").value),
           allowedLanguages: [...document.querySelectorAll<HTMLInputElement>("input[name='allowedLanguage']:checked")].map((input) => input.value),
           blockedLanguages: [...document.querySelectorAll<HTMLInputElement>("input[name='blockedLanguage']:checked")].map((input) => input.value)
         }
@@ -1014,7 +1014,9 @@ function debounceLoadLeads(): void {
   }, 300);
 }
 
-$("saveSettings").addEventListener("click", saveSettingsToStorage);
+$("saveSettings").addEventListener("click", () => {
+  saveSettingsToStorage().catch((error: Error) => showToast(`Settings not saved: ${error.message}`));
+});
 $("clearSettings").addEventListener("click", () => {
   localStorage.removeItem(storageKey);
   applySettings(defaults);
@@ -1063,9 +1065,38 @@ $("leadForm").addEventListener("submit", (event) => saveLead(event as SubmitEven
   showToast(error.message);
 }));
 
-organizeWorkspace();
-applySettings(loadSettings());
-generateSearchRows();
-initTabs();
-initViewToggle();
-loadBaseCv().catch(() => {});
+async function initializeWorkspace(): Promise<void> {
+  organizeWorkspace();
+  applySettings(loadSettings());
+  const saveButton = $("saveSettings") as HTMLButtonElement;
+  saveButton.disabled = true;
+  try {
+    const saved = await apiFetch("/api/app-settings") as {
+      preferred_llm: string | null;
+      openai_api_key: string | null;
+      anthropic_api_key: string | null;
+      gemini_api_key: string | null;
+      import_filters: Partial<Defaults> | null;
+    } | null;
+    if (saved) {
+      applySettings({
+        ...loadSettings(),
+        ...saved.import_filters,
+        preferredLlm: saved.preferred_llm || "openai",
+        openaiApiKey: saved.openai_api_key || "",
+        anthropicApiKey: saved.anthropic_api_key || "",
+        geminiApiKey: saved.gemini_api_key || ""
+      });
+    }
+  } catch (error) {
+    showToast(`Could not load saved settings: ${(error as Error).message}`);
+  } finally {
+    saveButton.disabled = false;
+  }
+  generateSearchRows();
+  initTabs();
+  initViewToggle();
+  await loadBaseCv().catch(() => {});
+}
+
+initializeWorkspace().catch((error: Error) => showToast(error.message));

@@ -1,6 +1,12 @@
 import fs from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { createJobLead, findJobLeadByUrl, listJobSearchRuns, updateJobLead } from "./db.js";
+import {
+  createJobLead,
+  findJobLeadByUrl,
+  listJobSearchRuns,
+  updateJobLead,
+  getAppSettings
+} from "./db.js";
 import type {
   Config,
   ImportOptions,
@@ -69,8 +75,10 @@ export async function importLinkedInJobs({
   logger = () => {}
 }: ImportOptions = {}): Promise<ImportSummary> {
   const config = JSON.parse(await fs.readFile(configPath, "utf8")) as Config;
+  const settings = await getAppSettings();
   config.filters = {
     ...config.filters,
+    ...settings?.import_filters,
     ...filters
   };
   const runs = await loadSourceRuns(config, sources, runLimit, runOffset);
@@ -118,10 +126,16 @@ export async function importLinkedInJobs({
           continue;
         }
 
-        const enrichedJob = await enrichJob(job).catch(() => ({
-          ...job,
-          language: detectLanguage(`${job.title} ${job.notes || ""}`)
-        }));
+        if (job.source === "linkedin" && requestDelayMs > 0) {
+          await sleep(requestDelayMs + Math.floor(Math.random() * Math.max(1, requestDelayMs / 2)));
+        }
+        const enrichedJob = await enrichJob(job).catch((error: unknown) => {
+          if (error instanceof SourceFetchError && error.status === 429) throw error;
+          return {
+            ...job,
+            language: detectLanguage(`${job.title} ${job.notes || ""}`)
+          };
+        });
         enrichedJob.score = scoreJob({
           title: enrichedJob.title,
           location: enrichedJob.location,
@@ -938,7 +952,7 @@ export function detectLanguage(value: string): JobLanguage {
   ]);
 
   if (/\b(pessoa|engenheir[ao]|profissional|pleno|remoto)\b/i.test(value)) return "other";
-  if (/[æøåąćęłńóśźżăâîșțáéíóúüñçôûãõ]/i.test(value) || otherHits >= 2) return "other";
+  if (/[æøåąćęłńśźżăâîșțñçôûãõ]/i.test(value) || otherHits >= 2) return "other";
   if (hungarianHits >= 2 && englishHits >= 2) return "mixed";
   if (hungarianHits >= 2 || /[őű]/i.test(value)) return "hungarian";
   if (englishHits >= 2) return "english";
@@ -948,7 +962,9 @@ export function detectLanguage(value: string): JobLanguage {
 function countMatches(text: string, words: string[]): number {
   return words.reduce(
     // word is escaped via escapeRegExp, safe from ReDoS
-    (count, word) => count + (new RegExp(`\\b${escapeRegExp(word)}\\b`, "i").test(text) ? 1 : 0),
+    (count, word) =>
+      count +
+      (new RegExp(`(?<![\\p{L}])${escapeRegExp(word)}(?![\\p{L}])`, "iu").test(text) ? 1 : 0),
     0
   );
 }
