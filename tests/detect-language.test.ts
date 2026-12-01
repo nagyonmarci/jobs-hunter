@@ -19,8 +19,6 @@ describe("detectLanguage", () => {
   });
 
   it("returns hungarian when at least two hungarian keywords are present", () => {
-    // á/é/í/ó/ú/ü all trigger the "other" branch below, so this fixture is
-    // deliberately built only from the accent-free hungarian keywords.
     expect(detectLanguage("magyar csapat tapasztalat feladat hogy")).toBe("hungarian");
   });
 
@@ -30,10 +28,22 @@ describe("detectLanguage", () => {
     ).toBe("mixed");
   });
 
-  it("returns other when a latin-diacritic character appears, even in mostly-english text", () => {
+  it("does not reject English text containing a shared accented character", () => {
     expect(detectLanguage("We need someone with café experience and the right skills")).toBe(
-      "other"
+      "english"
     );
+  });
+
+  it.each([
+    "Magyar csapat és tapasztalat",
+    "DevOps mérnök, budapesti munkavégzés és csapat",
+    "Árvíztűrő tükörfúrógép"
+  ])("recognizes accented Hungarian: %s", (text) => {
+    expect(detectLanguage(text)).toBe("hungarian");
+  });
+
+  it("recognizes mixed text with Hungarian accents", () => {
+    expect(detectLanguage("Magyar csapat és tapasztalat with cloud experience")).toBe("mixed");
   });
 
   it("returns other when the Portuguese role-title pattern matches", () => {
