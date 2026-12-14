@@ -51,7 +51,7 @@
     "@google/genai": "^3.7.0",
     "openai": "^7.71.0",
     "pg": "^8.23.1",
-    "puppeteer": "^25.19.0",
+    "puppeteer": "^26.0.0",
     "marked": "^18.1.1"
   }
 }
