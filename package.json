@@ -47,9 +47,9 @@
     "brace-expansion": ">=5.0.12"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
-    "@google/genai": "^3.7.0",
-    "openai": "^7.71.0",
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@google/genai": "^3.9.0",
+    "openai": "^7.74.0",
     "pg": "^8.23.1",
     "puppeteer": "^25.19.0",
     "marked": "^18.1.1"
